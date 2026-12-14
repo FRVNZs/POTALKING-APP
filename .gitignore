@@ -1,0 +1,26 @@
+# зависимости
+node_modules/
+
+# сборки и артефакты electron-builder
+dist/
+*.blockmap
+*.asar
+
+# личные настройки приложения (ник, сохранённые комнаты, аватар, бинды)
+settings.json
+
+# служебное Qwen Code / временное
+.qwen/
+*.log
+npm-debug.log*
+
+# редакторы и ОС
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# локальные окружения
+.env
+.env.*

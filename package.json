@@ -1,0 +1,41 @@
+{
+  "name": "potalking",
+  "version": "1.0.0",
+  "description": "Voice chat for friends",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server.js",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "simple-peer": "^9.11.1",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "com.potalking.app",
+    "productName": "POTALKING",
+    "win": {
+      "target": "portable",
+      "icon": "icon.ico",
+      "artifactName": "POTALKING-${version}-portable.exe"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!hook.ps1",
+      "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
+      "!**/node_modules/.bin"
+    ],
+    "extraResources": [
+      { "from": "hook.ps1", "to": "hook.ps1" }
+    ]
+  }
+}
