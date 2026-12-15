@@ -208,6 +208,7 @@ function rebindHook() {
 // ============================================
 function createWindow() {
   mainWindow = new BrowserWindow({
+    icon: path.join(__dirname, 'assets', 'logo.png'),
     width: 900,
     height: 700,
     minWidth: 700,
@@ -219,12 +220,22 @@ function createWindow() {
     },
     frame: false,
     transparent: false,
-    backgroundColor: settings.theme === 'dark' ? '#251A11' : '#F6E8D2'
+    backgroundColor: settings.theme === 'dark' ? '#251A11' : settings.theme === 'hitech' ? '#07080a' : settings.theme === 'stone' ? '#101214' : '#F6E8D2'
   });
 
   Menu.setApplicationMenu(null);
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile('index.html');
+
+  // глобальный трекинг курсора: drag-регионы окна не отдают pointer-события странице,
+  // поэтому позицию опрашиваем в main и шлём в renderer для liquid-glass блика
+  const cursorTimer = setInterval(() => {
+    if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
+    const p = screen.getCursorScreenPoint();
+    const b = mainWindow.getContentBounds();
+    mainWindow.webContents.send('cursor-pos', { x: p.x - b.x, y: p.y - b.y });
+  }, 16);
+  mainWindow.on('closed', () => clearInterval(cursorTimer));
 
   // скруглённые края окна через Win32-регион (без прозрачности = гладкий ресайз)
   mainWindow.on('resize', () => sendShape(28));

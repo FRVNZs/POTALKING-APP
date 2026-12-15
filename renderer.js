@@ -4,7 +4,7 @@ const io = require('socket.io-client');
 const SimplePeer = require('simple-peer');
 
 // ========== 2. СОСТОЯНИЕ ==========
-const SERVER_URL = 'https://FRVNZ-POTALKING-server.hf.space';
+const SERVER_URL = 'https://potalking-app-production.up.railway.app';
 
 let settings = ipcRenderer.sendSync('settings-get');
 let socket = null;
@@ -85,7 +85,8 @@ const lightboxImg = $('lightbox-img');
 
 // ========== 4. ТЕМА / НАСТРОЙКИ ==========
 function applyTheme() {
-  document.documentElement.dataset.theme = settings.theme === 'dark' ? 'dark' : 'light';
+  const t = settings.theme;
+  document.documentElement.dataset.theme = (t === 'dark' || t === 'hitech' || t === 'stone') ? t : 'light';
 }
 
 function persist(patch) {
@@ -176,6 +177,12 @@ async function initMic(deviceId) {
       try { peer.replaceTrack(oldTrack, newTrack, stream); } catch (e) { /* peer уже закрыт */ }
     });
     old.getTracks().forEach((t) => t.stop());
+  } else {
+    // микрофон дозрел уже после входа в комнату — добавляем трек живым пирам
+    const newTrack = stream.getAudioTracks()[0];
+    Object.values(peers).forEach((peer) => {
+      try { peer.addTrack(newTrack, stream); } catch (e) { /* peer уже закрыт */ }
+    });
   }
   applyMicState();
   if (monitorAudio) monitorAudio.srcObject = stream;
@@ -605,7 +612,7 @@ function renderGroups() {
     const row = document.createElement('div');
     row.className = 'group-row';
     const chip = document.createElement('button');
-    chip.className = 'group-chip' + (g === currentGroup ? ' active' : '');
+    chip.className = 'group-chip lg' + (g === currentGroup ? ' active' : '');
     chip.textContent = g;
     chip.title = 'Двойной клик — переименовать';
     chip.onclick = () => switchGroup(g);
@@ -734,7 +741,10 @@ function closeDm() {
 }
 
 function renderChatHead() {
-  if (chatHeadTitle) chatHeadTitle.textContent = dmPeer ? `ЛС: ${dmNick}` : `Группа: ${currentGroup}`;
+  if (chatHeadTitle) {
+    chatHeadTitle.textContent = dmPeer ? `ЛС: ${dmNick}` : '';
+    chatHeadTitle.classList.toggle('hidden', !dmPeer);
+  }
   if (dmBack) dmBack.classList.toggle('hidden', !dmPeer);
 }
 
@@ -1078,6 +1088,11 @@ function setupScrollIndicators() {
 // ========== 17. КРОШКИ ПЕЧЕНЬЯ ПО НАЖАТИЮ ==========
 const CRUMB_COLORS = ['#E79A2E', '#C98A4B', '#8A5A33', '#F6BE55', '#5B4232'];
 function spawnCrumbs(x, y) {
+  const palette = settings.theme === 'hitech'
+    ? ['#cbff4d', '#63e7e0', '#7aa2ff', '#ffb661', '#ff7ab6']
+    : settings.theme === 'stone'
+      ? ['#bfe9f2', '#8fc7d8', '#8a6a4c', '#e8e6e1', '#5f9fb4']
+      : CRUMB_COLORS;
   for (let i = 0; i < 7; i++) {
     const c = document.createElement('span');
     c.className = 'crumb';
@@ -1086,7 +1101,7 @@ function spawnCrumbs(x, y) {
     c.style.height = size + 'px';
     c.style.left = x + 'px';
     c.style.top = y + 'px';
-    c.style.background = CRUMB_COLORS[Math.floor(Math.random() * CRUMB_COLORS.length)];
+    c.style.background = palette[Math.floor(Math.random() * palette.length)];
     document.body.appendChild(c);
     const ang = Math.random() * Math.PI * 2;
     const dist = 24 + Math.random() * 34;
@@ -1138,6 +1153,33 @@ function soundClick() { ensureSound(); blip(1900, 0.045, 0.05, 1200); }
 function soundSend() { ensureSound(); blip(620, 0.09, 0.07, 940); }
 function soundRecv() { ensureSound(); blip(880, 0.07, 0.045, 760); }
 function soundJoin() { ensureSound(); blip(660, 0.14, 0.06, 990); }
+function soundHover() { ensureSound(); blip(300, 0.08, 0.018, 240); }
+
+let lastHoverSound = 0;
+document.addEventListener('pointerover', (e) => {
+  const b = e.target.closest('button');
+  if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
+  const now = Date.now();
+  if (now - lastHoverSound < 90) return;
+  lastHoverSound = now;
+  soundHover();
+});
+
+// ========== 17.6 LIQUID GLASS: классы + блик, следующий за курсором ==========
+const LG_SELECTOR = '.side-left, .chat-log, .users-panel, .modal-content, .status, ' +
+  '.settings-btn, #close-btn, #save-room-btn, #toast, input, select, #attach-btn';
+document.querySelectorAll(LG_SELECTOR).forEach((el) => el.classList.add('lg'));
+
+// один глобальный источник света в точке курсора для всех стеклянных поверхностей:
+// позиция приходит из main-процесса (работает даже над drag-зонами окна и вне панелей),
+// координаты пересчитываются в пиксели от угла каждого элемента — блик непрерывный
+ipcRenderer.on('cursor-pos', (event, p) => {
+  document.querySelectorAll('.lg').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--gx', (p.x - r.left).toFixed(0) + 'px');
+    el.style.setProperty('--gy', (p.y - r.top).toFixed(0) + 'px');
+  });
+});
 
 // ========== 18. СТАРТ ==========
 async function init() {
@@ -1147,11 +1189,10 @@ async function init() {
   renderSavedRooms();
   refreshHotkeyUI();
   setupScrollIndicators();
-  try {
-    await initMic(settings.micDeviceId);
-  } catch (err) {
+  // не блокируем интерфейс ожиданием микрофона
+  initMic(settings.micDeviceId).catch((err) => {
     toast('Ошибка доступа к микрофону: ' + err.message);
-  }
+  });
   refreshMicDevices();
   navigator.mediaDevices.addEventListener('devicechange', refreshMicDevices);
 

@@ -23,14 +23,17 @@
     "appId": "com.potalking.app",
     "productName": "POTALKING",
     "win": {
-      "target": "portable",
-      "icon": "icon.ico",
-      "artifactName": "POTALKING-${version}-portable.exe"
+      "target": "dir",
+      "icon": "icon.ico"
     },
+    "electronLanguages": ["ru", "en-US"],
     "files": [
       "**/*",
       "!dist/**",
       "!hook.ps1",
+      "!node_modules/express/**",
+      "!node_modules/socket.io/**",
+      "!node_modules/cors/**",
       "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}",
       "!**/node_modules/.bin"
     ],
